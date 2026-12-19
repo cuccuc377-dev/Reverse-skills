@@ -4,11 +4,11 @@ description: >
   Use this skill when an AI agent needs to operate this project's reverse-engineering and traffic-analysis toolchain:
   Ghidra AI CLI for static binary analysis, mitmproxy AI CLI for proxy capture and flow control, Camoufox/CamoFox MCP
   for browser automation and dynamic web analysis, Android SDK Platform-Tools/ADB for authorized Android device and
-  application dynamic analysis, or coordinated workflows across these tools. Trigger for tasks
+  application dynamic analysis, or SandboxBridge CLI for authorized Windows Sandbox app testing. Trigger for tasks
   involving binary import, decompilation, disassembly, strings/imports/xrefs, packet capture, JSONL flow analysis,
   daemon flow replay/editing, browser profile isolation, MCP setup, web interaction, request evidence collection,
   Android package/process inspection, logcat, dumpsys, APK collection, screenshots, port forwarding, JDWP debugging,
-  and end-to-end reverse-analysis reports.
+  isolated Windows EXE launches, menu timing, sandbox screenshots/OCR, UI checks, log export, and analysis reports.
 ---
 
 # Reverse Engineering AI Workbench Skill
@@ -17,7 +17,7 @@ description: >
 
 The first response for any task using this project MUST perform these actions before making changes or drawing conclusions:
 
-1. **Identify the task lane**: classify the request as one or more of `static-binary`, `traffic-capture`, `browser-automation`, `web-dynamic-analysis`, `android-dynamic-analysis`, `tool-maintenance`, or `documentation`.
+1. **Identify the task lane**: classify the request as one or more of `static-binary`, `traffic-capture`, `browser-automation`, `web-dynamic-analysis`, `android-dynamic-analysis`, `windows-sandbox`, `tool-maintenance`, or `documentation`.
 2. **Check the required tool entry**: verify the relevant runtime path exists before use.
 3. **Create or choose a task workspace**: use `work\<tool>\<task_id>` for temporary evidence and outputs.
 4. **State the initial evidence plan**: list the commands or files that will establish the first reliable facts.
@@ -34,11 +34,14 @@ This project skill uses these core components:
 - `guides\mitmproxy_AI_CLI_Usage_Rules.md`: detailed rules for mitmproxy AI CLI capture, daemon control, JSONL, and `.mitm` workflows.
 - `guides\Camoufox_AI_Usage_Rules.md`: detailed rules for Camoufox, CamoFox MCP, browser profiles, and browser-driven analysis.
 - `guides\Android_ADB_Usage_Rules.md`: detailed rules for ADB device selection, Android application evidence collection, runtime inspection, debugging, and cleanup.
+- [SandboxBridge CLI usage](guides/SandboxBridge_CLI_Usage_Rules.md): Windows Sandbox sessions, desktop observations, verified actions, and exports.
+- `scripts\Invoke-SandboxBridge.ps1`: CLI launcher that selects a task-specific data directory for each call.
 - `tool\ghidra_12.2_DEV`: compiled Ghidra AI CLI runtime.
 - `tool\ghidra-master`: source or maintenance tree if present; never use it as the default runtime entry.
 - `tool\mitmproxy-ai-cli-windows-x86_64`: compiled mitmproxy AI CLI runtime.
 - `tool\camoufox_browser`: Camoufox browser runtime and bundled `camofox-mcp` source.
 - `tool\platform-tools`: Android SDK Platform-Tools runtime containing `adb.exe`, `fastboot.exe`, and supporting files.
+- `tool\SandboxBridge`: self-contained Windows x64 CLI, guest agent, OCR helper, and sample.
 - `work\`: recommended location for generated projects, captures, exports, logs, screenshots, and notes.
 
 Read the relevant detailed rules file before operating that tool. Do not load all references by default if the task only involves one lane.
@@ -57,7 +60,7 @@ Collect only what the task requires:
 - Desired output: report, patch, capture, replay, static analysis, tool setup, or documentation.
 - Runtime constraints: headless/headed browser, Android device serial, ports, profile reuse, timeout, or offline-only analysis.
 - Existing artifacts: `.exe`, `.dll`, `.mitm`, HAR, JSONL, screenshots, logs, profiles, or previous notes.
-- Required tool lane: Ghidra, mitmproxy, Camoufox, CamoFox MCP, ADB, or a coordinated workflow.
+- Required tool lane: Ghidra, mitmproxy, Camoufox, CamoFox MCP, ADB, SandboxBridge, or a coordinated workflow.
 
 If essential input is missing but discoverable locally, inspect the workspace instead of asking immediately.
 
@@ -89,6 +92,7 @@ Select the narrowest tool that can answer the task.
 | Browser-triggered API capture | Camoufox or CamoFox MCP plus mitmproxy AI CLI |
 | Android device/app inventory, logcat, dumpsys, screenshots, APK collection, JDWP/port forwarding | ADB |
 | Android app traffic capture | ADB plus mitmproxy AI CLI |
+| Run an authorized Windows EXE in isolation, time its menu, observe or test UI, export logs | SandboxBridge CLI (`windows-sandbox`) |
 
 ## Key Constraints
 
@@ -100,6 +104,7 @@ Never present an unsupported claim as a conclusion.
 - Traffic claims need flow IDs, URLs, methods, status codes, headers, body hashes, JSONL records, or `.mitm` evidence.
 - Browser claims need URL, screenshot, snapshot, DOM output, state export, or tool response.
 - Android claims need a device serial plus package, PID, component, log line, dumpsys output, file hash, screenshot, or reproducible ADB command evidence.
+- Sandbox claims need a session and job ID plus a receipt, frame, log, or timeline entry. Distinguish launch time from time observed after the menu appeared.
 - Tool setup claims need command output or config path evidence.
 
 ### Runtime Gate
@@ -113,6 +118,8 @@ Test-Path tool\ghidra_12.2_DEV\ai_cli\ghidra_ai_cli.py
 Test-Path tool\mitmproxy-ai-cli-windows-x86_64\mitmai.exe
 Test-Path tool\camoufox_browser\camoufox\Cache\camoufox.exe
 Test-Path tool\platform-tools\adb.exe
+Test-Path tool\SandboxBridge\SandboxBridge.exe
+Test-Path scripts\Invoke-SandboxBridge.ps1
 ```
 
 For CamoFox MCP, verify build output before writing client config:
@@ -130,6 +137,7 @@ work\ghidra_projects
 work\mitmproxy\<task_id>
 work\camoufox\<task_id>
 work\adb\<task_id>
+work\sandboxbridge\<task_id>
 ```
 
 Before recursive deletion, verify the resolved path is under the intended `work` subtree. Never delete `tool\...` runtime directories during cleanup.
@@ -149,6 +157,16 @@ Do not kill broad process classes blindly. Identify process path, port, or saved
 ### Android Device Safety
 
 Operate only on devices and applications the user owns or is authorized to test. Run `adb devices -l` first and use `-s <serial>` on every device-specific command when more than one device or emulator is visible. Do not assume root access. Do not unlock bootloaders, flash partitions, wipe data, uninstall packages, clear app data, reboot into special modes, or change persistent device settings unless the user explicitly requests that action and understands the impact. Record and restore temporary proxy, forwarding, reverse, and debug-app state.
+
+## Windows Sandbox Workflow
+
+Read [SandboxBridge CLI usage](guides/SandboxBridge_CLI_Usage_Rules.md) for `windows-sandbox`. Use this lane only when execution or live observation is requested; keep static-only work in Ghidra.
+
+1. Run `.\scripts\Invoke-SandboxBridge.ps1 <task_id> doctor` from the repository root. Reuse the ID across calls. `smoke` launches only the bundled demo.
+2. Use `config set` with the authorized application directory, relative entry point, and explicit exports. Keep networking, clipboard, and memory diagnostics off by default.
+3. Start the sandbox, then use either `project workflow` or the stepwise commands. Never substitute host execution or host desktop input. Inspect `status` and the exit code before proceeding.
+4. Bind actions to a fresh `scene` and verify the expected change. On timeout or `pending`, look up the original job; do not repeat a click or launch. `control stop` preserves the sandbox.
+5. Verify exports and `project report` before closing a task-owned session. Keep evidence under `work\sandboxbridge\<task_id>`.
 
 ## Static Binary Workflow
 

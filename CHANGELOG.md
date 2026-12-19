@@ -2,6 +2,12 @@
 
 This file records notable updates to the Reverse Engineering AI Workbench.
 
+## 2026-12-19 - Windows Sandbox CLI
+
+- Bundled SandboxBridge 0.4.1 for Windows x64 (protocol 2) with the guest agent, offline OCR helper, sample, and runtime notices.
+- Added the `windows-sandbox` lane, [CLI guide](guides/SandboxBridge_CLI_Usage_Rules.md), and `scripts/Invoke-SandboxBridge.ps1` for per-task state under `work/sandboxbridge/`.
+- Verified `version`, `doctor`, UTF-8 JSON input and an end-to-end `smoke` run from the bundled runtime on Windows 10 build 19045. The sample reached its menu, completed the ten-second observation, changed from 100 to 150, exported its log, and shut down. OCR used the offline host fallback.
+
 ## 2026-08-17 - Android ADB Dynamic Analysis
 
 ### Added

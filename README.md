@@ -1,6 +1,6 @@
 # Reverse Engineering AI Workbench
 
-An evidence-first Codex skill and bundled Windows toolchain for static binary analysis, HTTP(S) traffic inspection, browser-driven dynamic analysis, and authorized Android application analysis through ADB.
+An evidence-first Codex skill and bundled Windows toolchain for static binary analysis, HTTP(S) traffic inspection, browser-driven analysis, authorized Android application analysis through ADB, and isolated Windows application testing through SandboxBridge CLI.
 
 This project's original material is open source under the [MIT License](LICENSE). Bundled third-party runtimes and assets retain their own licenses and terms; see [Third-Party Notices](THIRD_PARTY_NOTICES.md).
 
@@ -17,6 +17,7 @@ The project gives an AI agent a reproducible operating model for choosing the ri
 | Browser automation | Camoufox and CamoFox MCP | Isolated browser sessions, navigation, interaction, screenshots, downloads, and profile workflows |
 | Web dynamic analysis | Camoufox plus mitmproxy | Browser-triggered API discovery, request evidence, and coordinated runtime analysis |
 | Android dynamic analysis | Android SDK Platform-Tools/ADB | Device and package inventory, logcat, dumpsys, screenshots, APK collection, port forwarding, and JDWP debugging |
+| Windows Sandbox | SandboxBridge CLI | Isolated EXE launch, menu timing, screenshots, OCR, verified UI actions, and selective log export |
 
 The repository includes both the instructions an AI agent should follow and the Windows runtimes those instructions reference. Large runtime files are stored with Git LFS.
 
@@ -39,15 +40,19 @@ Reverse-skills/
 |   |-- mitmproxy_AI_CLI_Usage_Rules.md
 |   |-- Camoufox_AI_Usage_Rules.md
 |   |-- Android_ADB_Usage_Rules.md
+|   |-- SandboxBridge_CLI_Usage_Rules.md
 |   `-- thinking/
 |       |-- General_Reverse_Engineering_Thinking_Flow.md
 |       |-- Windows_Driver_DLL_Offline_Validation_Thinking_Flow.md
 |       `-- Android_Cloud_Lua_Delivery_Recovery_Thinking_Flow.md
+|-- scripts/
+|   `-- Invoke-SandboxBridge.ps1
 |-- tool/
 |   |-- ghidra_12.2_DEV/
 |   |-- mitmproxy-ai-cli-windows-x86_64/
 |   |-- camoufox_browser/
-|   `-- platform-tools/
+|   |-- platform-tools/
+|   `-- SandboxBridge/
 `-- work/                         # Generated locally and ignored by Git
 ```
 
@@ -59,6 +64,7 @@ Key files:
 - [`guides/mitmproxy_AI_CLI_Usage_Rules.md`](guides/mitmproxy_AI_CLI_Usage_Rules.md) covers capture, daemon control, JSONL, replay, and offline inspection.
 - [`guides/Camoufox_AI_Usage_Rules.md`](guides/Camoufox_AI_Usage_Rules.md) covers Camoufox, CamoFox MCP, isolated profiles, and browser evidence.
 - [`guides/Android_ADB_Usage_Rules.md`](guides/Android_ADB_Usage_Rules.md) covers ADB device selection, Android package/process inspection, evidence capture, debugging, and cleanup.
+- [`guides/SandboxBridge_CLI_Usage_Rules.md`](guides/SandboxBridge_CLI_Usage_Rules.md) covers isolated Windows runs, observation, task recovery, evidence, and shutdown.
 - [`guides/thinking/General_Reverse_Engineering_Thinking_Flow.md`](guides/thinking/General_Reverse_Engineering_Thinking_Flow.md) provides the general reasoning methodology.
 - [`guides/thinking/Windows_Driver_DLL_Offline_Validation_Thinking_Flow.md`](guides/thinking/Windows_Driver_DLL_Offline_Validation_Thinking_Flow.md) provides an evidence-first workflow for authorized Windows driver, DLL, device-communication, and offline-validation analysis.
 - [`guides/thinking/Android_Cloud_Lua_Delivery_Recovery_Thinking_Flow.md`](guides/thinking/Android_Cloud_Lua_Delivery_Recovery_Thinking_Flow.md) documents an authorized Android cloud-script workflow in English: delivery tracing, byte-preserving capture, layered Lua recovery, readability transformations, runtime diagnosis, and publication checks.
@@ -72,6 +78,7 @@ Key files:
 - Node.js and npm when rebuilding or modifying CamoFox MCP.
 - Administrator privileges only for operations that genuinely require them, such as installing a local interception certificate.
 - An authorized Android device or emulator with USB or wireless debugging enabled for ADB workflows.
+- For SandboxBridge: Windows Sandbox enabled and available, with an interactive guest desktop. The host uses CLI JSON; its .NET runtime is bundled. PowerShell 7 is recommended for UTF-8 input.
 
 ## Installation
 
@@ -92,9 +99,11 @@ Test-Path tool\mitmproxy-ai-cli-windows-x86_64\mitmai.exe
 Test-Path tool\camoufox_browser\camoufox\Cache\camoufox.exe
 Test-Path tool\camoufox_browser\camofox-mcp\dist\index.js
 Test-Path tool\platform-tools\adb.exe
+Test-Path tool\SandboxBridge\SandboxBridge.exe
+Test-Path scripts\Invoke-SandboxBridge.ps1
 ```
 
-The Ghidra, mitmproxy, Camoufox, and ADB runtime checks should resolve to `True`. If the CamoFox MCP build output is absent, build it locally:
+The Ghidra, mitmproxy, Camoufox, ADB, and SandboxBridge runtime checks should resolve to `True`. If the CamoFox MCP build output is absent, build it locally:
 
 ```powershell
 Push-Location tool\camoufox_browser\camofox-mcp
@@ -109,13 +118,26 @@ Install or link this repository as a Codex skill, or open the repository as a Co
 
 Every task starts with the bootstrap protocol:
 
-1. Classify the lane: `static-binary`, `traffic-capture`, `browser-automation`, `web-dynamic-analysis`, `android-dynamic-analysis`, `tool-maintenance`, or `documentation`.
+1. Classify the lane: `static-binary`, `traffic-capture`, `browser-automation`, `web-dynamic-analysis`, `android-dynamic-analysis`, `windows-sandbox`, `tool-maintenance`, or `documentation`.
 2. Verify the required runtime entry point.
 3. Choose a short task ID and create a task-local workspace under `work/`.
 4. State which commands and artifacts will establish the initial facts.
 5. Keep hypotheses separate from verified conclusions.
 
 ## Quick Start
+
+### Windows Sandbox CLI
+
+From the repository root, use a unique task ID and keep it for all follow-up calls:
+
+```powershell
+$sb = (Resolve-Path .\scripts\Invoke-SandboxBridge.ps1).Path
+$id = 'demo-001'
+& $sb $id version
+& $sb $id doctor
+```
+
+With Windows Sandbox free, `& $sb $id smoke` runs the offline sample and verifies menu timing, a change from 100 to 150, log export, and the shutdown request. The JSON response points to the report and archive. Check `ocr.status` separately. For a different application, follow the [SandboxBridge CLI guide](guides/SandboxBridge_CLI_Usage_Rules.md). No MCP registration is required.
 
 ### Static Binary Summary
 
@@ -212,6 +234,7 @@ The repository intentionally ignores runtime-generated and potentially sensitive
 - `work/` projects, captures, logs, screenshots, and exported bodies.
 - `.mitm`, HAR, JSONL, log, environment, and temporary files.
 - Android logs, screenshots, pulled APKs, bugreports, and device-specific analysis artifacts stored under `work/`.
+- SandboxBridge task databases, private session keys, staged app copies, exchanges, and archives under `work/sandboxbridge/`.
 
 Review `git status` before every commit. Never commit live browser profiles, credentials, private certificates, captured authentication material, proprietary samples, or analysis evidence that you are not authorized to publish.
 

@@ -59,6 +59,19 @@ Fastboot, is provided by Google and includes software under the Apache License
 
 Android and related names are trademarks of Google LLC.
 
+## SandboxBridge CLI
+
+The self-contained SandboxBridge 0.4.1 Windows x64 distribution includes
+Microsoft.NETCore.App and Microsoft.WindowsDesktop.App runtime packs
+10.0.15. Their bundled license and notice files are preserved at:
+
+- `tool/SandboxBridge/licenses/Microsoft.NETCore.App/LICENSE.TXT`
+- `tool/SandboxBridge/licenses/Microsoft.NETCore.App/THIRD-PARTY-NOTICES.TXT`
+- `tool/SandboxBridge/licenses/Microsoft.WindowsDesktop.App/LICENSE`
+
+Windows Sandbox and Windows OCR are operating system features, not bundled
+Windows images or language packs.
+
 ## No Endorsement
 
 Third-party names and trademarks belong to their respective owners. Their
